@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GPS Stamp: photos and videos with location, date and time</title>
+<meta name="description" content="Free, ad-free GPS camera. Adds a strip below your photo or video with map, address, latitude, longitude, elevation, weather, date and time.">
+<meta name="theme-color" content="#ffc20e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.bigdatacloud.net https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GPS Stamp">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.6L20 8.5M20 4v4.5h-4.5M20 13a8 8 0 0 1-14 4.6L4 15.5M4 20v-4.5h4.5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m4 16 4.5-4.5 3.5 3.5 3-3 5 4.5"/><circle cx="15.5" cy="9" r="1.3"/></symbol>
+  <symbol id="i-torch" viewBox="0 0 24 24"><path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M6 12H5v8h14v-8h-1"/></symbol>
+  <symbol id="i-here" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="bar">
+    <h1 class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">GPS Stamp</h1>
+    <button type="button" class="chip" id="gpsChip" data-state="idle"><i aria-hidden="true"></i><span id="gpsText">Location off</span></button>
+    <button type="button" class="icon-btn" id="openSettings" aria-label="Stamp settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="frame" id="frame">
+      <div class="finder" id="finder">
+        <video id="live" playsinline muted autoplay></video>
+        <div class="welcome" id="welcome">
+          <h2>Every photo, stamped with where and when</h2>
+          <p id="welcomeText">Your browser will ask to use the camera and your location. Photos and videos stay on this device.</p>
+          <button type="button" class="btn primary" id="startCamera">Start camera</button>
+          <button type="button" class="btn ghost" id="welcomeUpload">Stamp a photo or video I already have</button>
+        </div>
+        <div class="rec" id="recBadge" hidden><i aria-hidden="true"></i><span id="recTime">0:00</span></div>
+        <button type="button" class="icon-btn torch" id="torch" aria-label="Light" aria-pressed="false" hidden><svg><use href="#i-torch"/></svg></button>
+        <div class="blink" id="blink" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="strip" id="stripButton" aria-label="Change what the stamp shows"><canvas id="strip"></canvas></button>
+    </div>
+  </main>
+
+  <section class="controls" aria-label="Camera controls">
+    <div class="modes" role="group" aria-label="Capture mode">
+      <button type="button" data-mode="photo" aria-pressed="true">Photo</button>
+      <button type="button" data-mode="video" aria-pressed="false">Video</button>
+    </div>
+    <div class="row">
+      <button type="button" class="side" id="upload"><svg><use href="#i-upload"/></svg><span>Upload</span></button>
+      <button type="button" class="shutter" id="shutter" aria-label="Take photo" disabled><i aria-hidden="true"></i></button>
+      <button type="button" class="side" id="flip" disabled><svg><use href="#i-flip"/></svg><span>Flip</span></button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>No ads. If you like the app, <a href="https://buymeacoffee.com/vishalbhoir" target="_blank" rel="noopener">buy me a coffee</a>.</p>
+    <p>GPS stamp App by VB © 2026 by <a href="https://linktr.ee/thebioway" target="_blank" rel="noopener">Vishal Bhoir</a></p>
+  </footer>
+</div>
+
+<input type="file" id="file" accept="image/*,video/*" hidden>
+
+<dialog class="review" id="review" aria-labelledby="reviewTitle">
+  <div class="review-in">
+    <header class="sheet-head">
+      <h2 id="reviewTitle">Your photo</h2>
+      <button type="button" class="icon-btn" id="closeReview" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div class="review-body">
+      <div class="result" id="result">
+        <canvas id="resultCanvas"></canvas>
+        <video id="resultVideo" controls playsinline hidden></video>
+      </div>
+      <form class="details" id="details" novalidate>
+        <p class="source" id="sourceText"></p>
+        <div class="only-upload">
+          <label for="fCoords">Latitude, longitude</label>
+          <input id="fCoords" type="text" inputmode="text" autocomplete="off" placeholder="18.520430, 73.856744" aria-describedby="coordsHelp">
+          <p class="help" id="coordsHelp">You can paste this from Google Maps.</p>
+          <button type="button" class="btn small" id="useHere"><svg><use href="#i-here"/></svg>Use my current location</button>
+          <label for="fTime">Date and time</label>
+          <input id="fTime" type="datetime-local" step="1">
+          <label for="fTitle">Place</label>
+          <input id="fTitle" type="text" autocomplete="off">
+          <label for="fAddress">Address</label>
+          <textarea id="fAddress" rows="2"></textarea>
+        </div>
+        <label for="fNote">Note on the stamp</label>
+        <input id="fNote" type="text" maxlength="120" autocomplete="off" placeholder="Site, project or class name">
+      </form>
+    </div>
+    <footer class="actions">
+      <div class="progress" id="progress" hidden>
+        <div class="track"><i id="progressBar"></i></div>
+        <p id="progressText" role="status"></p>
+      </div>
+      <p class="thanks" id="thanks" hidden></p>
+      <div class="action-row">
+        <button type="button" class="btn primary" id="stampVideo" hidden>Stamp this video</button>
+        <button type="button" class="btn" id="cancelStamp" hidden>Cancel</button>
+        <button type="button" class="btn primary" id="save"><svg><use href="#i-save"/></svg>Save</button>
+        <button type="button" class="btn" id="share"><svg><use href="#i-share"/></svg>Share</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="settings" id="settings" aria-labelledby="settingsTitle">
+  <header class="sheet-head">
+    <h2 id="settingsTitle">Your stamp</h2>
+    <button type="button" class="icon-btn" id="closeSettings" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div class="sample"><canvas id="sample"></canvas></div>
+  <form class="settings-body" id="settingsForm" novalidate>
+    <label class="field" for="sNote">Note on every stamp
+      <input id="sNote" name="note" type="text" maxlength="120" autocomplete="off" placeholder="Site, project or class name">
+    </label>
+
+    <fieldset>
+      <legend>Show</legend>
+      <label class="tick"><input type="checkbox" name="map">Map</label>
+      <label class="tick"><input type="checkbox" name="address">Address</label>
+      <label class="tick"><input type="checkbox" name="coords">Latitude and longitude</label>
+      <label class="tick"><input type="checkbox" name="datetime">Date and time</label>
+      <label class="tick"><input type="checkbox" name="elevation">Elevation</label>
+      <label class="tick"><input type="checkbox" name="accuracy">GPS accuracy</label>
+      <label class="tick"><input type="checkbox" name="heading">Camera direction</label>
+      <label class="tick"><input type="checkbox" name="weather">Weather</label>
+    </fieldset>
+
+    <fieldset class="themes">
+      <legend>Colour</legend>
+      <label><input type="radio" name="theme" value="dark"><span class="sw dark">Asphalt</span></label>
+      <label><input type="radio" name="theme" value="light"><span class="sw light">White</span></label>
+      <label><input type="radio" name="theme" value="yellow"><span class="sw yellow">Milestone</span></label>
+      <label><input type="radio" name="theme" value="green"><span class="sw green">Highway</span></label>
+    </fieldset>
+
+    <div class="pair">
+      <label class="field" for="sSize">Text size
+        <select id="sSize" name="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select>
+      </label>
+      <label class="field" for="sCoord">Coordinates
+        <select id="sCoord" name="coordFormat"><option value="decimal">18.520430°</option><option value="dms">18°31'13.5"N</option></select>
+      </label>
+      <label class="field" for="sDate">Date
+        <select id="sDate" name="dateFormat"><option value="long">24 Dec 2026</option><option value="dmy">24/12/2026</option><option value="mdy">12/24/2026</option><option value="iso">2026-12-24</option></select>
+      </label>
+      <label class="field" for="sClock">Clock
+        <select id="sClock" name="clock"><option value="12">10:24:35 PM</option><option value="24">22:24:35</option></select>
+      </label>
+      <label class="field" for="sQuality">Video quality
+        <select id="sQuality" name="quality"><option value="720">720p, smooth</option><option value="1080">1080p, sharper</option></select>
+      </label>
+    </div>
+
+    <label class="tick wide"><input type="checkbox" name="autosave">Save straight after taking, without the preview</label>
+
+    <button type="button" class="btn" id="install" hidden>Install on this device</button>
+
+    <section class="about">
+      <h3>Privacy</h3>
+      <p>Your photos and videos never leave this device. Only your coordinates are sent, to the services that return the map, address and weather.</p>
+      <h3>Credits</h3>
+      <p>Map: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Address: <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a> and <a href="https://www.bigdatacloud.com" target="_blank" rel="noopener">BigDataCloud</a>. Weather and ground elevation: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
+    </section>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<canvas id="mixer" aria-hidden="true"></canvas>
+</body>
+</html>
