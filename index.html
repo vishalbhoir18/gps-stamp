@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GPS Stamp: photos and videos with location, date and time</title>
 <meta name="description" content="Free, ad-free GPS camera. Adds a strip below your photo or video with map, address, latitude, longitude, elevation, weather, date and time.">
-<meta name="theme-color" content="#ffc20e">
+<meta name="theme-color" content="#121517">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.bigdatacloud.net https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GPS Stamp">
 <link rel="stylesheet" href="css/app.css">
 <script type="module" src="js/app.js"></script>
@@ -27,9 +28,16 @@
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8 12 3.5 16.5 8M6 12H5v8h14v-8h-1"/></symbol>
   <symbol id="i-here" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3C6 16 3 12.7 3 8.9A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 9 2.7c0 3.8-3 7.1-9 11.4z"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 9h12v6.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 5 15.5zM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M9 3.5v2M13 3.5v2"/></symbol>
 </svg>
 
-<div class="app" id="app">
+<div class="app idle" id="app">
+  <div class="finder" id="finder">
+    <video id="live" playsinline muted autoplay></video>
+    <div class="blink" id="blink" aria-hidden="true"></div>
+  </div>
+
   <header class="bar">
     <h1 class="brand"><img src="icons/icon.svg" alt="" width="30" height="30">GPS Stamp</h1>
     <button type="button" class="chip" id="gpsChip" data-state="idle"><i aria-hidden="true"></i><span id="gpsText">Location off</span></button>
@@ -37,22 +45,17 @@
   </header>
 
   <main class="stage" id="stage">
-    <div class="frame" id="frame">
-      <div class="finder" id="finder">
-        <video id="live" playsinline muted autoplay></video>
-        <div class="welcome" id="welcome">
-          <h2>Every photo, stamped with where and when</h2>
-          <p id="welcomeText">Your browser will ask to use the camera and your location. Photos and videos stay on this device.</p>
-          <button type="button" class="btn primary" id="startCamera">Start camera</button>
-          <button type="button" class="btn ghost" id="welcomeUpload">Stamp a photo or video I already have</button>
-        </div>
-        <div class="rec" id="recBadge" hidden><i aria-hidden="true"></i><span id="recTime">0:00</span></div>
-        <button type="button" class="icon-btn torch" id="torch" aria-label="Light" aria-pressed="false" hidden><svg><use href="#i-torch"/></svg></button>
-        <div class="blink" id="blink" aria-hidden="true"></div>
-      </div>
-      <button type="button" class="strip" id="stripButton" aria-label="Change what the stamp shows"><canvas id="strip"></canvas></button>
+    <div class="welcome" id="welcome">
+      <h2>Every photo, stamped with where and when</h2>
+      <p id="welcomeText">Your browser will ask to use the camera and your location. Photos and videos stay on this device.</p>
+      <button type="button" class="btn primary" id="startCamera">Start camera</button>
+      <button type="button" class="btn ghost" id="welcomeUpload">Stamp a photo or video I already have</button>
     </div>
+    <div class="rec" id="recBadge" hidden><i aria-hidden="true"></i><span id="recTime">0:00</span></div>
+    <button type="button" class="icon-btn torch" id="torch" aria-label="Light" aria-pressed="false" hidden><svg><use href="#i-torch"/></svg></button>
   </main>
+
+  <button type="button" class="strip" id="stripButton" aria-label="Change what the stamp shows"><canvas id="strip"></canvas></button>
 
   <section class="controls" aria-label="Camera controls">
     <div class="modes" role="group" aria-label="Capture mode">
@@ -67,7 +70,7 @@
   </section>
 
   <footer class="foot">
-    <p>No ads. If you like the app, <a href="https://buymeacoffee.com/vishalbhoir" target="_blank" rel="noopener">buy me a coffee</a>.</p>
+    <p>No ads. If you like the app, <button type="button" class="link" id="footSupport">support it</button>.</p>
     <p>GPS stamp App by VB © 2026 by <a href="https://linktr.ee/thebioway" target="_blank" rel="noopener">Vishal Bhoir</a></p>
   </footer>
 </div>
@@ -99,16 +102,22 @@
           <label for="fAddress">Address</label>
           <textarea id="fAddress" rows="2"></textarea>
         </div>
-        <label for="fNote">Note on the stamp</label>
-        <input id="fNote" type="text" maxlength="120" autocomplete="off" placeholder="Site, project or class name">
+        <label for="fNote" class="note-label">Note on the stamp</label>
+        <input id="fNote" type="text" maxlength="120" autocomplete="off" placeholder="Add a note, like the site or class name">
       </form>
     </div>
+    <aside class="support" id="support" aria-labelledby="supportTitle" hidden>
+      <svg class="heart" aria-hidden="true"><use href="#i-heart"/></svg>
+      <h3 id="supportTitle">Enjoying GPS Stamp? <strong>Help keep it free.</strong></h3>
+      <p>GPS Stamp is independently developed, ad-free and privacy-focused. Your photos stay on your device. Your voluntary contribution helps support development and new features.</p>
+      <button type="button" class="pill" id="supportOpen">Support the developer</button>
+      <button type="button" class="icon-btn" id="supportClose" aria-label="Hide this message"><svg><use href="#i-close"/></svg></button>
+    </aside>
     <footer class="actions">
       <div class="progress" id="progress" hidden>
         <div class="track"><i id="progressBar"></i></div>
         <p id="progressText" role="status"></p>
       </div>
-      <p class="thanks" id="thanks" hidden></p>
       <div class="action-row">
         <button type="button" class="btn primary" id="stampVideo" hidden>Stamp this video</button>
         <button type="button" class="btn" id="cancelStamp" hidden>Cancel</button>
@@ -116,6 +125,24 @@
         <button type="button" class="btn" id="share"><svg><use href="#i-share"/></svg>Share</button>
       </div>
     </footer>
+  </div>
+</dialog>
+
+<dialog class="pay" id="pay" aria-labelledby="payTitle">
+  <header class="sheet-head">
+    <h2 id="payTitle">Support the developer</h2>
+    <button type="button" class="icon-btn" id="closePay" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div class="pay-body">
+    <p>Any amount helps, and it is always optional. The app stays free either way.</p>
+    <a class="btn primary" id="coffee" target="_blank" rel="noopener"><svg><use href="#i-cup"/></svg>Buy Me a Coffee</a>
+    <section id="upi" hidden>
+      <h3>Or pay by UPI</h3>
+      <img id="upiQr" alt="UPI QR code" width="200" height="200">
+      <p class="help">Scan it from another screen. On this phone, copy the ID, or save the QR code and open it from your UPI app's scanner.</p>
+      <p class="upi-id"><b id="upiName"></b><span id="upiId"></span></p>
+      <div class="pay-row"><button type="button" class="pill" id="upiCopy">Copy ID</button><a class="pill" id="upiSave" download="GPS-Stamp-UPI-QR.png">Save QR</a></div>
+    </section>
   </div>
 </dialog>
 
@@ -162,6 +189,9 @@
       </label>
       <label class="field" for="sClock">Clock
         <select id="sClock" name="clock"><option value="12">10:24:35 PM</option><option value="24">22:24:35</option></select>
+      </label>
+      <label class="field" for="sView">Camera view
+        <select id="sView" name="view"><option value="fill">Fills the screen</option><option value="whole">Whole picture, uncropped</option></select>
       </label>
       <label class="field" for="sQuality">Video quality
         <select id="sQuality" name="quality"><option value="720">720p, smooth</option><option value="1080">1080p, sharper</option></select>

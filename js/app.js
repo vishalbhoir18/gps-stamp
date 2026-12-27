@@ -1,11 +1,11 @@
 import { DEFAULTS } from './config.js';
 import { Location, findAddress, findWeather, loadMap } from './location.js';
 import { Camera, StampRecorder, canRecord, fit } from './media.js';
-import { compose, planStrip, paintStrip } from './strip.js';
+import { compose, cover, planStrip, paintStrip } from './strip.js';
 import { readMetadata, tagJpeg, validCoords } from './metadata.js';
+import { setUpSupport, showSupportCard } from './support.js';
 
 const $ = id => document.getElementById(id);
-const COFFEE = 'https://buymeacoffee.com/vishalbhoir';
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /* ---------- Settings ---------- */
@@ -21,7 +21,7 @@ let toastTimer;
 function toast(text, ms = 3800) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
   // Dialogs sit above the page, so the message has to live inside the open one.
-  (document.querySelector('dialog[open]') ?? document.body).append(t);
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(t);
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
 }
 async function stayAwake(on) {
@@ -29,24 +29,18 @@ async function stayAwake(on) {
 }
 
 /* ---------- Live strip and screen layout ---------- */
-function sourceSize() {
-  if (camera.live && camera.size[0]) return camera.size;
+/** Shape of the picture on screen (width / height), or 0 when the whole camera picture is shown. */
+const viewAspect = () => (settings.view === 'whole' ? 0 : $('finder').clientWidth / $('finder').clientHeight);
+function pictureSize() {
+  if (camera.live && camera.size[0]) return cover(...camera.size, viewAspect()).slice(2);
   return innerWidth > innerHeight ? [1600, 1200] : [1200, 1600];
 }
 function layoutStage() {
-  const stage = $('stage'), [w, h] = sourceSize(), strip = $('strip');
-  const plan = planStrip(strip.getContext('2d'), w, h, place.snapshot(settings.note), settings);
-  if (!$('welcome').hidden) {                                    // no picture yet: use the whole space for the greeting
-    const cw = Math.min(stage.clientWidth, 560), sh = Math.round(plan.height * cw / w);
-    $('frame').style.width = `${cw}px`; $('finder').style.height = `${Math.min(stage.clientHeight - sh, 640)}px`;
-    return drawStrip(strip, cw, w, h);
-  }
-  const k = Math.min(stage.clientWidth / w, stage.clientHeight / (h + plan.height));
-  const shown = Math.floor(w * k);
-  $('frame').style.width = `${shown}px`;
-  $('finder').style.height = `${Math.round(h * k)}px`;
-  drawStrip(strip, shown, w, h);
+  $('finder').classList.toggle('whole', settings.view === 'whole');
+  const shown = $('stripButton').clientWidth;
+  if (shown) drawStrip($('strip'), shown, ...pictureSize());
 }
+function showWelcome(on) { $('welcome').hidden = !on; $('app').classList.toggle('idle', on); }
 function drawStrip(canvas, shown, w, h, data = place.snapshot(settings.note)) {
   const cw = Math.max(2, Math.round(shown * Math.min(devicePixelRatio || 1, 3))), ch = cw * h / w, ctx = canvas.getContext('2d');
   const plan = planStrip(ctx, cw, ch, data, settings);
@@ -63,7 +57,7 @@ function tick() {
   if (!$('review').open) layoutStage();
 }
 setInterval(tick, 500);
-new ResizeObserver(layoutStage).observe($('stage'));
+new ResizeObserver(layoutStage).observe($('app'));
 
 const CHIP = { idle: 'Location off', searching: 'Finding you…', denied: 'Location blocked', error: 'No location' };
 place.addEventListener('change', () => {
@@ -89,14 +83,14 @@ async function openCamera() {
   try {
     const { sound } = await camera.open(mode, settings.quality);
     started = true;
-    $('welcome').hidden = true; $('shutter').disabled = $('flip').disabled = false;
+    showWelcome(false); $('shutter').disabled = $('flip').disabled = false;
     $('finder').classList.toggle('mirror', camera.front); place.facingFront = camera.front;
     $('torch').hidden = !camera.hasTorch; $('torch').setAttribute('aria-pressed', 'false');
     if (mode === 'video' && !sound) toast('No microphone access, so videos will have no sound.');
   } catch (e) {
     if (e.name === 'AbortError') return;
     console.warn('Camera:', e.name, e.message);
-    camera.close(); $('welcome').hidden = false; $('shutter').disabled = $('flip').disabled = true; $('torch').hidden = true;
+    camera.close(); showWelcome(true); $('shutter').disabled = $('flip').disabled = true; $('torch').hidden = true;
     $('welcomeText').textContent = CAMERA_ERRORS[e.name] ?? `The camera did not start (${e.message}). Try again.`;
   }
   layoutStage();
@@ -130,10 +124,10 @@ $('shutter').onclick = async () => {
 
 async function takePhoto() {
   if (!place.fix) toast('No location yet, so this photo is stamped with date and time only.');
-  const data = place.snapshot(settings.note);
+  const data = place.snapshot(settings.note), aspect = viewAspect();
   const blink = $('blink'); blink.classList.remove('go'); void blink.offsetWidth; blink.classList.add('go'); navigator.vibrate?.(25);
-  const still = await camera.still();
-  const next = { kind: 'photo', upload: false, source: still, size: fit(still.width, still.height, 4000), data };
+  const still = await camera.still(), seen = cover(still.width, still.height, aspect);
+  const next = { kind: 'photo', upload: false, source: still, size: fit(seen[2], seen[3], 4000), data };
   if (data.lat != null) enrich(next, true);
   if (settings.autosave) { await next.filling; await ready(next); download(next); still.close?.(); toast('Photo saved to your downloads.'); }
   else openReview(next);
@@ -143,7 +137,7 @@ let recTimer;
 async function startVideo() {
   if (!place.fix) toast('No location yet. It will appear in the video once found.');
   recorder = new StampRecorder({
-    canvas: $('mixer'), video: $('live'), audio: camera.audio, settings: { ...settings }, longest: 1920, getData: () => place.snapshot(settings.note),
+    canvas: $('mixer'), video: $('live'), audio: camera.audio, settings: { ...settings }, longest: 1920, aspect: viewAspect(), getData: () => place.snapshot(settings.note),
   });
   recorder.data = place.snapshot(settings.note);
   recorder.start(); stayAwake(true); navigator.vibrate?.(25);
@@ -217,7 +211,7 @@ function openReview(j) {
   $('details').classList.toggle('upload', j.upload);
   $('details').hidden = j.kind === 'video' && !j.upload;
   $('fNote').value = j.data.note;
-  $('thanks').hidden = $('progress').hidden = true;
+  $('progress').hidden = true;
   if (j.kind === 'video') camera.close();
   if (j.upload) fillDetails();
   showResult();
@@ -230,6 +224,9 @@ function showResult() {
   $('resultCanvas').hidden = finished; v.hidden = !finished;
   if (finished) { if (!job.url) { job.url = URL.createObjectURL(job.blob); v.src = job.url; } }
   const draft = job.kind === 'video' && !job.blob;
+  // Shown when Save and Share are the next step; an uploaded photo gets it after saving, once the form is done with.
+  showSupportCard(!draft && (!job.upload || job.kind === 'video' || !!job.saved));
+  $('review').classList.toggle('capture', !job.upload); $('review').classList.toggle('bare', $('details').hidden);
   $('stampVideo').hidden = !draft || !!job.working; $('cancelStamp').hidden = !job.working;
   $('save').hidden = draft; $('share').hidden = draft || !canShare();
   if (draft) $('stampVideo').textContent = `Stamp this video (${clock(job.source.duration)})`;
@@ -362,13 +359,10 @@ function download(j) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   j.saved = true;
 }
-function thank(text) {
-  const link = Object.assign(document.createElement('a'), { href: COFFEE, target: '_blank', rel: 'noopener', textContent: 'buy me a coffee' });
-  $('thanks').replaceChildren(`${text} Useful? You can `, link, '.'); $('thanks').hidden = false;
-}
+function done(j, text, ms) { j.saved = true; if (job === j) showResult(); toast(text, ms); }
 $('save').onclick = async () => {
   const j = job;
-  try { await ready(j); download(j); thank(IOS ? 'Saved to Files. To put it in Photos, use Share.' : 'Saved to your downloads.'); }
+  try { await ready(j); download(j); done(j, IOS ? 'Saved to Files. To put it in Photos, use Share.' : 'Saved to your downloads.', IOS ? 6000 : undefined); }
   catch (e) { toast(`Not saved: ${e.message}`); }
 };
 $('share').onclick = async () => {
@@ -376,7 +370,7 @@ $('share').onclick = async () => {
   try {
     await ready(j);
     await navigator.share({ files: [new File([j.blob], fileName(j), { type: j.blob.type })] });
-    j.saved = true; thank('Shared.');
+    done(j, 'Shared.');
   } catch (e) { if (e.name !== 'AbortError') toast('Sharing did not work here. Use Save instead.'); }
 };
 
@@ -426,6 +420,7 @@ $('install').onclick = async () => { installer?.prompt(); await installer?.userC
 
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline support:', e.message));
 
+setUpSupport(toast);
 layoutStage();
 // Returning visitors who already allowed the camera go straight to it.
 (async () => {

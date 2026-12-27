@@ -9,10 +9,17 @@ export const SERVICES = {
 
 export const MAP_CREDIT = '© OpenMapTiles © OpenStreetMap';
 
+// Voluntary support. Leave upiId empty to show only Buy Me a Coffee.
+export const SUPPORT = {
+  coffee: 'https://buymeacoffee.com/vishalbhoir',
+  upiId: 'vishalbhoir18@okhdfcbank',
+  upiName: 'Vishal Bhoir',
+};
+
 export const DEFAULTS = {
   note: '',
   map: true, address: true, coords: true, datetime: true,
   elevation: true, accuracy: true, heading: true, weather: true,
   theme: 'dark', size: 'm', coordFormat: 'decimal', dateFormat: 'long', clock: '12',
-  quality: '720', autosave: false,
+  view: 'fill', quality: '720', autosave: false,
 };

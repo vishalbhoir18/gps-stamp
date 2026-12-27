@@ -144,10 +144,16 @@ export function paintStrip(ctx, y, plan) {
   ctx.restore();
 }
 
-/** Draws the picture with its strip below it onto a canvas, resizing the canvas to fit both. */
+/** The centred part of a w x h picture that fills a shape of the given aspect: x, y, width, height. */
+export function cover(w, h, aspect) {
+  const cw = aspect ? Math.min(w, h * aspect) : w, ch = aspect ? Math.min(h, w / aspect) : h;
+  return [(w - cw) / 2, (h - ch) / 2, cw, ch];
+}
+
+/** Draws the picture, cropped to W x H if its shape differs, with the strip below it. Resizes the canvas to fit both. */
 export function compose(canvas, source, W, H, data, settings) {
   const ctx = canvas.getContext('2d'), plan = planStrip(ctx, W, H, data, settings);
   canvas.width = W; canvas.height = H + plan.height;
-  ctx.drawImage(source, 0, 0, W, H);
+  ctx.drawImage(source, ...cover(source.videoWidth || source.width, source.videoHeight || source.height, W / H), 0, 0, W, H);
   paintStrip(ctx, H, plan);
 }

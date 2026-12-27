@@ -1,5 +1,5 @@
 // Camera access, still capture and video recording.
-import { planStrip, paintStrip } from './strip.js';
+import { planStrip, paintStrip, cover } from './strip.js';
 
 const even = n => Math.max(2, Math.round(n / 2) * 2);
 const later = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('Timed out')), ms))]);
@@ -61,12 +61,14 @@ export const canRecord = () => 'MediaRecorder' in window && 'captureStream' in H
 /**
  * Records a video element with the strip burnt in below every frame.
  * getData() supplies the stamp contents for the current moment.
+ * aspect (width / height) crops the picture to the shape seen on screen; leave it out to keep the whole picture.
  */
 export class StampRecorder {
-  constructor({ canvas, video, audio, getData, settings, longest }) {
+  constructor({ canvas, video, audio, getData, settings, longest, aspect }) {
     Object.assign(this, { canvas, video, getData, settings });
     const ctx = this.ctx = canvas.getContext('2d', { alpha: false });
-    [this.w, this.h] = fit(video.videoWidth, video.videoHeight, longest);
+    const seen = cover(video.videoWidth, video.videoHeight, aspect);
+    [this.w, this.h] = fit(seen[2], seen[3], longest);
     this.stripH = planStrip(ctx, this.w, this.h, getData(), settings).height;
     canvas.width = this.w; canvas.height = this.h + this.stripH;
     this.strip = Object.assign(document.createElement('canvas'), { width: this.w, height: this.stripH });
@@ -92,7 +94,7 @@ export class StampRecorder {
       paintStrip(this.stripCtx, 0, planStrip(this.stripCtx, this.w, this.h, data, this.settings, this.stripH));
       this.painted = now; this.second = second;
     }
-    this.ctx.drawImage(this.video, 0, 0, this.w, this.h);
+    this.ctx.drawImage(this.video, ...cover(this.video.videoWidth, this.video.videoHeight, this.w / this.h), 0, 0, this.w, this.h);
     this.ctx.drawImage(this.strip, 0, this.h);
   }
 
