@@ -52,7 +52,8 @@ Photos and videos are processed on the visitor's device and are never uploaded. 
 
 - The camera fills the screen, and photos and videos are saved in the shape seen on screen, so the sides of the camera picture are cut off on a tall phone. Settings → Camera view → "Whole picture, uncropped" keeps everything.
 - The support card appears on the save screen after each capture. Closing it, or using one of the ways to pay, keeps it away until the app is opened again.
-- UPI is offered as a QR code and an ID to copy, not as a "pay" link, because UPI apps often refuse such links to personal IDs.
+- The stamp is not shown on the camera screen, so nothing covers the view. It is added below the finished photo or video, and Settings shows a sample.
+- On Android, "Pay with a UPI app" lists the UPI apps on the phone. On iPhone there is one button each for Google Pay, PhonePe and Paytm. UPI apps sometimes refuse links to personal IDs, so the ID and QR code are always there too.
 - Elevation is the ground height at that spot, because the raw GPS altitude phones report can be off by tens of metres. Without internet the raw value is shown as "GPS altitude".
 - Stamping an uploaded video takes as long as the video plays, and the page has to stay open.
 - Android often removes the location from a photo when it is picked in a browser. The app says so and lets you use your current location or paste coordinates.

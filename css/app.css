@@ -44,14 +44,14 @@ h1, h2, h3, .btn, .chip, .modes, .side, .rec, .tick, .field, .sw, legend { font-
 /* ---------- Camera: the picture fills the screen, everything else lies over it ---------- */
 .app {
   position: relative; isolation: isolate; height: 100vh; height: 100dvh; min-height: 440px; overflow: hidden; color: var(--paint);
-  display: grid; grid-template: "bar" auto "stage" minmax(0, 1fr) "strip" auto "controls" auto "foot" auto / minmax(0, 1fr);
+  display: grid; grid-template: "bar" auto "stage" minmax(0, 1fr) "controls" auto "foot" auto / minmax(0, 1fr);
 }
 .app > * { position: relative; z-index: 1; }
 .app > .finder { z-index: 0; grid-area: 1 / 1 / -1 / -1; min-height: 0; overflow: hidden; background: #000; }
 .idle > .finder { background: var(--asphalt); }
 .finder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.finder.whole { grid-area: stage-start / 1 / strip-end / -1; }
-.finder.whole video { object-fit: contain; object-position: 50% 0; }
+.finder.whole { grid-area: stage; }
+.finder.whole video { object-fit: contain; }
 .finder.mirror video { transform: scaleX(-1); }
 
 .bar {
@@ -75,12 +75,6 @@ h1, h2, h3, .btn, .chip, .modes, .side, .rec, .tick, .field, .sw, legend { font-
 @keyframes pulse { 50% { opacity: .25; } }
 
 .stage { grid-area: stage; min-width: 0; min-height: 0; }
-.strip {
-  grid-area: strip; justify-self: center; width: calc(100% - 16px); max-width: 640px; margin: 0 8px 8px; line-height: 0;
-  border-radius: 9px; overflow: hidden; box-shadow: 0 2px 14px rgba(0, 0, 0, .4);
-}
-.strip canvas { width: 100%; display: block; }
-
 .welcome {
   position: absolute; inset: 0; padding: 12px 22px; display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: 12px; overflow: auto; text-align: center;
 }
@@ -211,9 +205,13 @@ input[aria-invalid="true"], .review input[aria-invalid="true"] { border-color: #
 #upi h3 { font-size: 18px; }
 #upi img { display: block; width: 200px; height: 200px; margin: 10px auto; border-radius: 8px; image-rendering: pixelated; }
 #upi .help { max-width: 44ch; margin-inline: auto; }
+#upi.on-phone { display: flex; flex-direction: column; align-items: center; } #upi.on-phone .pay-row { align-self: stretch; }
+#upi.on-phone img { order: 1; margin-top: 16px; }             /* a phone cannot scan its own screen, so the code comes last */
 .upi-id b { display: block; font-size: 15px; }
 .upi-id span { font-size: 18px; overflow-wrap: anywhere; user-select: all; }
-.pay-row { display: flex; gap: 10px; margin-top: 12px; } .pay-row .pill { flex: 1; }
+.pay-row { display: flex; gap: 10px; margin-top: 12px; } .pay-row > * { flex: 1; }
+.pay-row .btn { padding-inline: 6px; }
+.unsaved { background: #43391a; padding: 9px 13px; border-radius: var(--r); }
 
 .settings {
   position: fixed; inset: auto 0 0 0; width: 100%; height: min(88vh, 860px); height: min(88dvh, 860px);
@@ -276,9 +274,9 @@ legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 5px; }
 
 /* ---------- Wider than tall: controls move to the side, under the thumb ---------- */
 @media (orientation: landscape) {
-  .app { min-height: 280px; grid-template: "bar bar" auto "stage controls" minmax(0, 1fr) "strip controls" auto "foot foot" auto / minmax(0, 1fr) 148px; }
+  .app { min-height: 280px; grid-template: "bar bar" auto "stage controls" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 148px; }
   .idle.app { grid-template-columns: minmax(0, 1fr) 0; }
-  .finder.whole { grid-area: 1 / 1 / -1 / -1; } .finder.whole video { object-position: 50% 50%; }
+  .finder.whole { grid-area: 1 / 1 / -1 / -1; }
   .app:not(.idle) .controls { display: flex; flex-direction: column; justify-content: center; }
   .controls { padding: 6px max(12px, env(safe-area-inset-right)) 6px 0; background: linear-gradient(to right, transparent, rgba(10, 12, 14, .55) 45%, rgba(10, 12, 14, .7)); }
   .row { width: 100%; }
@@ -286,12 +284,10 @@ legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 5px; }
   .row { grid-template-columns: 1fr 1fr; gap: 10px 0; }
   .side { min-width: 60px; }
   .shutter { grid-column: 1 / -1; grid-row: 1; }
-  .strip { margin-left: max(8px, env(safe-area-inset-left)); }
   .foot { display: flex; justify-content: center; gap: 4px 22px; flex-wrap: wrap; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .bar { padding-block: 4px 8px; }
-  .strip { max-width: 560px; margin-bottom: 5px; }
   .shutter { width: 64px; height: 64px; } .shutter i { width: 47px; height: 47px; }
   .modes { margin-bottom: 8px; } .modes button { min-height: 34px; }
   .foot { font-size: 12px; padding-block: 1px 3px; }
@@ -314,7 +310,7 @@ legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 5px; }
   .pay { width: min(100%, 620px); margin: 0 auto; }
   .pay-body > p { max-width: none; font-size: 14px; margin-bottom: 8px; }
   #upi:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 18px; margin-top: 10px; padding-top: 10px; }
-  #upi img { grid-area: 1 / 1 / 5 / 2; width: 150px; height: 150px; margin: 0; }
+  #upi img, #upi.on-phone img { grid-area: 1 / 1 / 6 / 2; order: 0; width: 150px; height: 150px; margin: 0; }
   #upi .help { font-size: 13px; line-height: 1.35; margin: 2px 0; } #upi h3 { font-size: 16px; } .upi-id { line-height: 1.3; } .pay-row { margin-top: 6px; }
 }
 

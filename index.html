@@ -55,8 +55,6 @@
     <button type="button" class="icon-btn torch" id="torch" aria-label="Light" aria-pressed="false" hidden><svg><use href="#i-torch"/></svg></button>
   </main>
 
-  <button type="button" class="strip" id="stripButton" aria-label="Change what the stamp shows"><canvas id="strip"></canvas></button>
-
   <section class="controls" aria-label="Camera controls">
     <div class="modes" role="group" aria-label="Capture mode">
       <button type="button" data-mode="photo" aria-pressed="true">Photo</button>
@@ -135,11 +133,13 @@
   </header>
   <div class="pay-body">
     <p>Any amount helps, and it is always optional. The app stays free either way.</p>
+    <p class="unsaved" id="payUnsaved" hidden>You have not saved this yet. <button type="button" class="link" id="paySave">Save it first</button></p>
     <a class="btn primary" id="coffee" target="_blank" rel="noopener"><svg><use href="#i-cup"/></svg>Buy Me a Coffee</a>
     <section id="upi" hidden>
       <h3>Or pay by UPI</h3>
+      <div class="pay-row" id="upiApps" hidden></div>
       <img id="upiQr" alt="UPI QR code" width="200" height="200">
-      <p class="help">Scan it from another screen. On this phone, copy the ID, or save the QR code and open it from your UPI app's scanner.</p>
+      <p class="help" id="upiHelp">Scan the code with any UPI app, or copy the ID.</p>
       <p class="upi-id"><b id="upiName"></b><span id="upiId"></span></p>
       <div class="pay-row"><button type="button" class="pill" id="upiCopy">Copy ID</button><a class="pill" id="upiSave" download="GPS-Stamp-UPI-QR.png">Save QR</a></div>
     </section>
